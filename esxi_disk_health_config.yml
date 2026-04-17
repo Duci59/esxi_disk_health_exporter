@@ -1,0 +1,11 @@
+exporter_port:    9700
+collect_interval: 300
+
+esxi_hosts:
+  - host:     10.120.120.106
+    username: root
+    password: "your_password"
+
+  - host:     10.120.120.107
+    username: root
+    password: "your_password"
