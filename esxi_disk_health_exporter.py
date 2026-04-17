@@ -18,9 +18,9 @@ try:
     REGISTRY.unregister(GC_COLLECTOR)
 except ImportError: pass
 
-LBL_NVME = ['host', 'adapter']
-LBL_SATA = ['host', 'device', 'model', 'vendor']
-LBL_HOST = ['host']
+LBL_NVME = ['host_ip', 'adapter']
+LBL_SATA = ['host_ip', 'device', 'model', 'vendor']
+LBL_HOST = ['host_ip']
 
 nvme_spare              = Gauge('esxi_nvme_available_spare_pct',
     'NVMe available spare blocks (%)', LBL_NVME)
@@ -167,7 +167,7 @@ def collect_nvme(client, host):
         smart = ssh_run(client,
             f'esxcli nvme device log smart get -A {adapter} 2>/dev/null')
         if not smart.strip(): continue
-        lb = dict(host=host, adapter=adapter)
+        lb = dict(host_ip=host, adapter=adapter)
         spare   = get_val(r'Available Spare:\s+(\d+)', smart)
         sp_th   = get_val(r'Available Spare Threshold:\s+(\d+)', smart)
         used    = get_val(r'Percentage Used:\s+(\d+)', smart)
@@ -232,7 +232,7 @@ def collect_sata(client, host):
         pcycles = get_val(r'Power Cycle Count\s+(\d+)', smart)
         if health == 'N/A' and temp == 'N/A': continue
         short = dev[-40:] if len(dev)>40 else dev
-        lb = dict(host=host, device=short,
+        lb = dict(host_ip=host, device=short,
             model=model[:30] if model!='N/A' else 'unknown',
             vendor=vendor[:20] if vendor!='N/A' else 'unknown')
         sata_health.labels(**lb).set(
@@ -252,18 +252,18 @@ def collect_host(cfg):
         si = vsphere_connect(cfg)
     except Exception as e:
         log.error(f'[{host}] vSphere API failed: {e}')
-        collect_success.labels(host=host).set(0)
+        collect_success.labels(host_ip=host).set(0)
         return
     try:
         ssh_running = is_ssh_running(si)
         if not ssh_running:
             ok = enable_ssh(si, host)
             if not ok:
-                collect_success.labels(host=host).set(0)
-                ssh_auto_managed.labels(host=host).set(0)
+                collect_success.labels(host_ip=host).set(0)
+                ssh_auto_managed.labels(host_ip=host).set(0)
                 return
             ssh_was_off = True
-            ssh_auto_managed.labels(host=host).set(1)
+            ssh_auto_managed.labels(host_ip=host).set(1)
         else:
             ssh_auto_managed.labels(host=host).set(0)
         time.sleep(2)
@@ -273,12 +273,12 @@ def collect_host(cfg):
             collect_nvme(ssh_client, host)
             collect_sata(ssh_client, host)
             elapsed = round(time.time()-t0, 2)
-            collect_success.labels(host=host).set(1)
-            collect_duration.labels(host=host).set(elapsed)
+            collect_success.labels(host_ip=host).set(1)
+            collect_duration.labels(host_ip=host).set(elapsed)
             log.info(f'[{host}] Done in {elapsed}s')
         except Exception as e:
             log.error(f'[{host}] collect error: {e}')
-            collect_success.labels(host=host).set(0)
+            collect_success.labels(host_ip=host).set(0)
         finally:
             if ssh_client:
                 try: ssh_client.close()
